@@ -1,22 +1,24 @@
 # Ubuntu Desktops for Windows
 
-Switch between Windows virtual desktops with Ubuntu-style shortcuts. Tap the left Windows key to see open windows and desktop thumbnails in Task View.
+Hold **Ctrl + Left Alt** for a moment to see a compact row of numbered desktops near the bottom of the screen. The current desktop is orange. Your active window keeps focus until you switch.
 
 | Shortcut | Action |
 | --- | --- |
-| Ctrl + Alt + ← | Switch to the desktop on the left |
-| Ctrl + Alt + → | Switch to the desktop on the right |
-| Left Win alone | Open Task View |
+| Ctrl + Left Alt + ← | Switch immediately to the previous desktop, wrapping from first to last |
+| Ctrl + Left Alt + → | Switch immediately to the next desktop, wrapping from last to first |
+| Left Win alone | Open Windows Task View with full desktop previews |
 | Ctrl + Esc | Open the Start menu |
 | Win + Ctrl + D | Create a desktop |
 
-Switching stops at the first or last desktop. Windows key combinations such as Win + E still work.
+Keep holding **Ctrl + Left Alt** and tap either arrow repeatedly to move through desktops. Release either modifier to hide the strip. Right Alt stays available for AltGr, and Windows shortcuts such as Win + E still work.
+
+On Windows 11 build 26300, the script uses Explorer’s internal interface to jump directly between desktops. On other builds it uses Windows shortcuts and may pass through intermediate desktops when wrapping.
 
 ## Get started
 
 1. Install [AutoHotkey v2](https://www.autohotkey.com/) on Windows 10 or 11.
 2. [Download Ubuntu-Desktops.ahk](https://raw.githubusercontent.com/BarabanovV/ubuntu-desktops-ahk/main/Ubuntu-Desktops.ahk) and save it with the `.ahk` extension.
-3. Double-click the script. If you have only one desktop, press **Win + Ctrl + D** to create another, then **Ctrl + Alt + ←** to switch back.
+3. Double-click the script. If you have only one desktop, press **Win + Ctrl + D** to create another, then **Ctrl + Left Alt + ←** to switch back.
 
 ## Switch desktops from the taskbar
 
