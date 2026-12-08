@@ -12,6 +12,7 @@ queuedScreen := ""
 selected := Map()
 homes := Map()
 lastState := ""
+OnMessage(DllCall("RegisterWindowMessageW", "Str", "PhoneBox.FocusWorkspace.v1", "UInt"), FocusWorkspace)
 OnExit RestoreHomes
 OnMessage(0x7E, DisplayChanged)
 SetTimer WatchDisplays, 500
@@ -393,4 +394,47 @@ JumpToDesktop(hex) {
     chord.Stop()
     if chord.EndReason = "Stopped"
         Send "#{Tab}"
+}
+
+; PhoneBox supplies a window handle, never a cursor position or a desktop number.
+FocusWorkspace(h, unused, *) {
+    global switching
+    Critical
+    try {
+        DetectHiddenWindows true
+        if switching || !h || !DllCall("IsWindowVisible","ptr",h)
+            return 0
+        if !(WinGetProcessName(h) ~= "i)^(chrome|chatgpt|spotify|telegram)\.exe$")
+            return 0
+        d := Desktops(), areas := Displays(), name := WindowDisplay(h)
+        if !d || !areas.Has(name) || VerCompare(A_OSVersion, "10.0.26300") != 0
+            return 0
+        api := ComObject("{AA509086-5CA9-4C25-8F95-589D3C07B48A}", "{A5CD92FF-29BE-454C-8D04-D82879FB3F1B}")
+        target := WindowDesk(api,h)
+        if !InStr(d.ids,target)
+            return 0
+        current := DeskId(d,d.index)
+        if target = current
+            return 1
+        switching := true
+        try {
+            if IsSecondary(name) {
+                SyncWindows(d,areas,current)
+                selected[name] := homes.Has(h) ? homes[h].home : target
+                SyncWindows(d,areas,current)
+            } else {
+                if areas.Count > 1
+                    SyncWindows(d,areas,target)
+                JumpToDesktop(target)
+                WaitForDesktop(d,(InStr(d.ids,target)-1)//32)
+            }
+        } finally {
+            switching := false
+            WatchDisplays(true,false)
+        }
+        ComCall(3,api,"ptr",h,"int*",&ok := 0)
+        return ok
+    } catch {
+        return 0
+    }
 }

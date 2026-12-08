@@ -30,6 +30,12 @@ When you disconnect a display with **Win + P**, the script tries to return its w
 2. [Download Ubuntu-Desktops.ahk](https://raw.githubusercontent.com/BarabanovV/ubuntu-desktops-ahk/main/Ubuntu-Desktops.ahk) and save it with the `.ahk` extension.
 3. Double-click the script. If you have only one desktop, press **Win + Ctrl + D** to create another, then **Ctrl + Left Alt + ←** to switch back.
 
+## Switch apps from PhoneBox
+
+On Windows 11 build 26300, the [PhoneBox app buttons](https://github.com/BarabanovV/workstation-setup/tree/main/phonebox/windows#home-controls) use the target window’s monitor. Keyboard shortcuts still follow the pointer.
+
+Update both scripts and restart `Ubuntu-Desktops.ahk`. When the target is on another desktop, `Toggle-AppWindow.ahk` posts the window handle via `PhoneBox.FocusWorkspace.v1`. For a primary screen target, the helper keeps the secondary windows visible while jumping directly to the destination. For a secondary screen target, it changes only that monitor’s selection.
+
 ## Switch desktops from the taskbar
 
 To jump to an open window on another desktop, enable this optional Windows 11 setting.
