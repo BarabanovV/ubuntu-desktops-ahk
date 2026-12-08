@@ -14,6 +14,16 @@ Keep holding **Ctrl + Left Alt** and tap either arrow repeatedly to move through
 
 On Windows 11 build 26300, the script uses Explorer’s internal interface to jump directly between desktops. On other builds it uses Windows shortcuts and may pass through intermediate desktops when wrapping.
 
+## Switch by monitor
+
+Move the pointer to a monitor and hold **Ctrl + Left Alt**. The numbered strip appears on that monitor without a click. The arrow keys keep targeting that screen until you release a modifier. To change screens, release the keys, move the pointer and hold them again.
+
+**Independent switching is experimental and enabled on Windows 11 build 26300 only.** In extended display mode, each monitor remembers its own selection from the same list of desktops. For example, you can leave a video on Desktop 2 on the secondary screen while switching the primary screen between Desktops 1 and 3. Other Windows builds still show the strip under the pointer, but switching affects all screens together.
+
+Windows Task View and desktop creation remain global. The script moves secondary windows between Windows desktops to keep the selected group visible. Task View can therefore show temporary window assignments. Some windows, including elevated apps and tool windows, may stay outside this arrangement.
+
+When you disconnect a display with **Win + P**, the script tries to return its windows to their original Windows desktops. When you extend again, it reuses the saved selection if Windows reports the same display name during this session. Windows handles physical window placement. To restore desktop assignments before stopping the script, use **Exit** in the tray menu.
+
 ## Get started
 
 1. Install [AutoHotkey v2](https://www.autohotkey.com/) on Windows 10 or 11.
@@ -41,7 +51,7 @@ For a combined sign-in task with configurable window placement, see [Restore win
 
 For the desktop switcher alone, press **Win + R**, enter `shell:startup`, and place a shortcut to the script in the folder that opens. Keep the script in its original location so the shortcut can find it.
 
-To stop the script, right-click its tray icon (tooltip: **Рабочие столы**) and select **Exit**. Remove the shortcut from the Startup folder to disable automatic launch.
+To stop the script, right-click its tray icon (**Рабочие столы под курсором**) and select **Exit**. Remove the shortcut from the Startup folder to disable automatic launch.
 
 ## License
 

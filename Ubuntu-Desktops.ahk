@@ -1,12 +1,21 @@
 #Requires AutoHotkey v2.0
 #SingleInstance Force
 
-A_IconTip := "Рабочие столы`nCtrl + Alt + ← / → — по кругу`nWin — обзор   •   Win + Ctrl + D — новый стол"
+A_IconTip := "Рабочие столы под курсором`nCtrl + Alt + ← / → — по кругу`nWin — общий обзор   •   Win + Ctrl + D — новый стол"
 desktopKey := "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\VirtualDesktops"
 gesture := 0
 strip := 0
 pending := 0
 switching := false
+screen := ""
+queuedScreen := ""
+selected := Map()
+homes := Map()
+lastState := ""
+OnExit RestoreHomes
+OnMessage(0x7E, DisplayChanged)
+SetTimer WatchDisplays, 500
+WatchDisplays()
 SetTimer KeepTaskbarAccessible, 350
 
 ; Let Explorer reveal the auto-hidden taskbar over a borderless ChatGPT window.
@@ -31,9 +40,10 @@ KeepTaskbarAccessible() {
 ~*LControl::
 ~*RControl::
 ~*LAlt:: {
-    global gesture
+    global gesture, screen
     if gesture || !GetKeyState("Ctrl") || !GetKeyState("LAlt") || GetKeyState("Shift")
         return
+    screen := PointerDisplay()
     gesture := InputHook("V I1")
     gesture.KeyOpt("{All}", "E")
     gesture.KeyOpt("{Left}{Right}{LAlt}{LControl}{RControl}", "-E")
@@ -85,14 +95,20 @@ ShowStrip() {
         return
     if strip
         strip.Destroy()
+    DllCall("SetThreadDpiAwarenessContext", "ptr", -4)
+    areas := Displays()
+    if !areas.Has(screen)
+        return
+    area := areas[screen]
+    desks.index := LocalIndex(desks, screen)
     ; A non-activating tool window stays out of Alt+Tab.
     strip := Gui("+AlwaysOnTop -Caption +ToolWindow +E0x08000020 -DPIScale", "Ubuntu Desktop Indicator")
     strip.BackColor := "202126"
-    scale := A_ScreenDPI / 96
+    scale := MonitorGetPrimary() = area.n ? A_ScreenDPI / 96 : 1
     gap := Round(10 * scale)
     width := Round(58 * scale)
     height := Round(34 * scale)
-    total := Min(desks.count, Max(1, (A_ScreenWidth - gap) // (width + gap)))
+    total := Min(desks.count, Max(1, (area.w - gap) // (width + gap)))
     first := Max(0, Min(desks.index - total // 2, desks.count - total))
     strip.SetFont("s11 w600", "Segoe UI")
     loop total {
@@ -108,14 +124,17 @@ ShowStrip() {
     }
     w := total * (width + gap) + gap
     h := height + Round(2.5 * gap)
-    left := (A_ScreenWidth - w) // 2
-    top := Round(A_ScreenHeight * 0.82 - h / 2)
+    left := area.x + (area.w - w) // 2
+    top := area.y + Round(area.h * 0.82 - h / 2)
     strip.Show("NA x" left " y" top " w" w " h" h)
     WinSetRegion("0-0 W" w " H" h " R" gap "-" gap, strip.Hwnd)
 }
 
 QueueSwitch(step) {
-    global pending
+    global pending, queuedScreen
+    if queuedScreen != screen
+        pending := 0
+    queuedScreen := screen
     pending += step
     if !switching
         SetTimer SwitchDesktops, -1
@@ -128,21 +147,32 @@ SwitchDesktops() {
         while pending {
             Critical
             step := pending
+            display := queuedScreen
             pending := 0
-            Critical "Off"
             desks := Desktops()
-            if !desks {
-                Send (step > 0 ? "^#{Right}" : "^#{Left}")
+            areas := Displays()
+            if !desks || !areas.Has(display)
                 continue
-            }
-            target := Mod(desks.index + Mod(step, desks.count) + desks.count, desks.count)
-            if target = desks.index
+            index := LocalIndex(desks, display)
+            target := Mod(index + Mod(step, desks.count) + desks.count, desks.count)
+            if target = index
                 continue
-            try {
-                JumpToDesktop(SubStr(desks.ids, target * 32 + 1, 32))
-                WaitForDesktop(desks, target)
-            } catch {
-                WalkToDesktop(desks, target)
+            destination := DeskId(desks, target)
+            if IsSecondary(display) {
+                SyncWindows(desks, areas, DeskId(desks, desks.index))
+                selected[display] := destination
+                SyncWindows(desks, areas, DeskId(desks, desks.index))
+            } else {
+                if areas.Count > 1
+                    SyncWindows(desks, areas, destination)
+                Critical "Off"
+                try {
+                    JumpToDesktop(destination)
+                    WaitForDesktop(desks, target)
+                } catch {
+                    WalkToDesktop(desks, target)
+                }
+                WatchDisplays(true)
             }
             if gesture {
                 SetTimer ShowStrip, 0
@@ -153,6 +183,168 @@ SwitchDesktops() {
         switching := false
         if pending
             SetTimer SwitchDesktops, -1
+    }
+}
+
+Displays() {
+    DllCall("SetThreadDpiAwarenessContext", "ptr", -4)
+    result := Map()
+    loop MonitorGetCount() {
+        MonitorGet A_Index, &l, &t, &r, &b
+        result[MonitorGetName(A_Index)] := {n:A_Index, x:l, y:t, w:r-l, h:b-t}
+    }
+    return result
+}
+
+PointerDisplay() {
+    areas := Displays()
+    point := Buffer(8)
+    DllCall("GetCursorPos", "ptr", point)
+    x := NumGet(point, 0, "int"), y := NumGet(point, 4, "int")
+    for name, a in areas
+        if x >= a.x && x < a.x+a.w && y >= a.y && y < a.y+a.h
+            return name
+    return MonitorGetName(MonitorGetPrimary())
+}
+
+IsSecondary(name) {
+    return name != MonitorGetName(MonitorGetPrimary()) && VerCompare(A_OSVersion, "10.0.26300") = 0
+}
+
+DeskId(d, i) => SubStr(d.ids, i*32+1, 32)
+
+LocalIndex(d, name) {
+    if IsSecondary(name) && selected.Has(name) {
+        pos := InStr(d.ids, selected[name])-1
+        if pos >= 0 && !Mod(pos, 32)
+            return pos // 32
+    }
+    return d.index
+}
+
+DisplayChanged(*) {
+    global pending
+    pending := 0
+    EndGesture()
+    SetTimer WatchDisplays, -400
+    SetTimer ResumeWatch, -900
+}
+
+ResumeWatch() {
+    SetTimer WatchDisplays, 500
+    WatchDisplays(true, false)
+}
+
+WatchDisplays(force := false, adopt := true) {
+    global lastState
+    if switching && !force
+        return
+    Critical
+    try {
+        d := Desktops()
+        if !d
+            return
+        areas := Displays()
+        state := d.ids "|" d.index "|" MonitorGetName(MonitorGetPrimary())
+        for name, a in areas {
+            state .= "|" name
+            if IsSecondary(name) && (!selected.Has(name) || !InStr(d.ids, selected[name]))
+                selected[name] := DeskId(d, d.index)
+        }
+        if force || state != lastState {
+            if areas.Count > 1 || homes.Count
+                SyncWindows(d, areas, DeskId(d, d.index), false, adopt && state = lastState)
+            lastState := state
+        }
+    }
+}
+
+WindowDisplay(h) {
+    monitor := DllCall("MonitorFromWindow", "ptr", h, "uint", 2, "ptr")
+    info := Buffer(104, 0)
+    NumPut("uint", 104, info)
+    if !DllCall("GetMonitorInfoW", "ptr", monitor, "ptr", info)
+        return ""
+    return StrGet(info.Ptr+40, 32, "UTF-16")
+}
+
+WindowDesk(api, h) {
+    guid := Buffer(16)
+    ComCall(4, api, "ptr", h, "ptr", guid)
+    id := ""
+    loop 16
+        id .= Format("{:02X}", NumGet(guid, A_Index-1, "uchar"))
+    return id
+}
+
+MoveView(h, id) {
+    shell := ComObject("{C2F03A33-21F5-47FA-B4BB-156362A2F239}", "{6D5140C1-7436-11CE-8034-00AA006009FA}")
+    manager := ComObjQuery(shell, "{C5E0CDCA-7B6E-41B2-9FC4-D93975CC467B}", "{53F5CA0B-158F-4124-900C-057158060B27}")
+    guid := Buffer(16)
+    loop 16
+        NumPut("uchar", Integer("0x" SubStr(id, 2*A_Index-1, 2)), guid, A_Index-1)
+    ComCall(14, manager, "ptr", guid, "ptr*", &p := 0)
+    desk := ComValue(13, p, 1)
+    iid := "{1841C6D7-4F9D-42C0-AF41-8747538F10E5}"
+    views := ComObjQuery(shell, iid, iid)
+    ComCall(6, views, "ptr", h, "ptr*", &v := 0)
+    view := ComValue(13, v, 1)
+    ComCall(4, manager, "ptr", v, "ptr", p)
+}
+
+; Keep each secondary window's logical home. Swap only the two slots
+; needed to expose its selected workspace on Explorer's global desktop.
+SyncWindows(d, areas, current, reset := false, adopt := true) {
+    if VerCompare(A_OSVersion, "10.0.26300") != 0
+        return
+    api := ComObject("{AA509086-5CA9-4C25-8F95-589D3C07B48A}", "{A5CD92FF-29BE-454C-8D04-D82879FB3F1B}")
+    DetectHiddenWindows true
+    for h in homes.Clone()
+        if !DllCall("IsWindow", "ptr", h)
+            homes.Delete(h)
+    for h in WinGetList() {
+        try {
+            if !homes.Has(h) && (reset || !DllCall("IsWindowVisible", "ptr", h)
+                || WinGetExStyle(h) & 0x80 || DllCall("GetWindow", "ptr", h, "uint", 4, "ptr")
+                || WinGetClass(h) ~= "^(Progman|WorkerW|Shell_TrayWnd|Shell_SecondaryTrayWnd)$")
+                continue
+            name := WindowDisplay(h)
+            secondary := !reset && areas.Has(name) && IsSecondary(name)
+            if !secondary && !homes.Has(h)
+                continue
+            pid := WinGetPID(h)
+            actual := WindowDesk(api, h)
+            if !InStr(d.ids, actual)
+                continue
+            tracked := homes.Has(h) && homes[h].pid = pid && homes[h].physical = actual
+            home := tracked ? homes[h].home : actual
+            if !InStr(d.ids, home)
+                home := actual
+            if secondary {
+                choice := DeskId(d, LocalIndex(d, name))
+                if adopt && !tracked && actual = DeskId(d, d.index)
+                    home := choice
+                target := home = choice ? current : home = current ? choice : home
+            } else {
+                ; A manually dragged window stays on its new desktop.
+                target := reset || (tracked && !areas.Has(homes[h].display)) || areas.Count = 1 ? home : actual
+            }
+            if target != actual
+                MoveView(h, target)
+            if secondary
+                homes[h] := {pid:pid, home:home, physical:target, display:name}
+            else if homes.Has(h)
+                homes.Delete(h)
+        }
+    }
+}
+
+RestoreHomes(*) {
+    Critical
+    try {
+        d := Desktops()
+        if d && homes.Count
+            SyncWindows(d, Displays(), DeskId(d, d.index), true)
     }
 }
 
