@@ -31,9 +31,15 @@ For example, if Chrome is open on Desktop 2, click its taskbar icon from Desktop
 
 This setting applies to all apps. You can keep **Alt + Tab** limited to the current desktop. [Microsoft’s guide to multiple desktops](https://support.microsoft.com/en-us/windows/experience/configure-multiple-desktops-in-windows)
 
+## Auto-hidden taskbar in ChatGPT
+
+When the foreground ChatGPT window exactly covers the primary display, the script tells Explorer to keep the auto-hidden taskbar accessible. Move the pointer to the bottom edge to reveal the taskbar, then move away to hide it. This also lets [PhoneBox Android Mouse](https://github.com/BarabanovV/workstation-setup/tree/main/phonebox/windows#android-mouse-over-usb) recognize the desktop edge in its entry zone.
+
 ## Start at sign-in
 
-Press **Win + R**, enter `shell:startup`, and place a shortcut to the script in the folder that opens. Keep the script in its original location so the shortcut can find it.
+For a combined sign-in task with configurable window placement, see [Restore windows at sign-in](https://github.com/BarabanovV/workstation-setup/tree/main/windows/desktop-layout). Choose one startup method to avoid duplicate launches.
+
+For the desktop switcher alone, press **Win + R**, enter `shell:startup`, and place a shortcut to the script in the folder that opens. Keep the script in its original location so the shortcut can find it.
 
 To stop the script, right-click its tray icon (tooltip: **Рабочие столы**) and select **Exit**. Remove the shortcut from the Startup folder to disable automatic launch.
 

@@ -7,6 +7,25 @@ gesture := 0
 strip := 0
 pending := 0
 switching := false
+SetTimer KeepTaskbarAccessible, 350
+
+; Let Explorer reveal the auto-hidden taskbar over a borderless ChatGPT window.
+KeepTaskbarAccessible() {
+    hwnd := DllCall("GetForegroundWindow", "ptr")
+    if !hwnd || DllCall("GetPropW", "ptr", hwnd, "str", "NonRudeHWND", "ptr")
+        return
+    try {
+        if WinGetProcessName(hwnd) != "ChatGPT.exe"
+            return
+        WinGetPos &x, &y, &w, &h, hwnd
+        if x != 0 || y != 0 || w != A_ScreenWidth || h != A_ScreenHeight
+            return
+        taskbar := ComObject("{56FDF344-FD6D-11D0-958A-006097C9A090}", "{602D4995-B13A-429B-A66E-1935E44F4317}")
+        ComCall(3, taskbar) ; ITaskbarList.HrInit
+        if DllCall("SetPropW", "ptr", hwnd, "str", "NonRudeHWND", "ptr", 1)
+            ComCall(8, taskbar, "ptr", hwnd, "int", 0) ; MarkFullscreenWindow(FALSE)
+    }
+}
 
 ; Leave AltGr and other Ctrl+Alt shortcuts available.
 ~*LControl::
