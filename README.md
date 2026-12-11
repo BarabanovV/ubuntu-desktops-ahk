@@ -27,8 +27,14 @@ When you disconnect a display with **Win + P**, the script tries to return its w
 ## Get started
 
 1. Install [AutoHotkey v2](https://www.autohotkey.com/) on Windows 10 or 11.
-2. [Download Ubuntu-Desktops.ahk](https://raw.githubusercontent.com/BarabanovV/ubuntu-desktops-ahk/main/Ubuntu-Desktops.ahk) and save it with the `.ahk` extension.
-3. Double-click the script. If you have only one desktop, press **Win + Ctrl + D** to create another, then **Ctrl + Left Alt + ←** to switch back.
+2. [Download the repository ZIP](https://github.com/BarabanovV/ubuntu-desktops-ahk/archive/refs/heads/main.zip) and extract it. Keep `Ubuntu-Desktops.ahk` and `Atlas-Workspace-Wallpaper.ahk` together when installing or updating.
+3. Double-click `Ubuntu-Desktops.ahk`. If you have only one desktop, press **Win + Ctrl + D** to create another, then **Ctrl + Left Alt + ←** to switch back.
+
+## Wallpaper Atlas
+
+On Windows 11 build 26300, the switcher checks the wallpaper that Wallpaper Atlas applied to each monitor. When Atlas finishes rendering a new image, the switcher updates Explorer’s virtual desktop wallpaper and checks it again before a shortcut switches desktops. Atlas starts through its own Windows startup setting.
+
+Switching forward and back after an automatic wallpaper change has been verified across five desktops on one active 4K monitor. Restoring different images on two active monitors still needs a live test.
 
 ## Switch apps from PhoneBox
 
@@ -49,7 +55,7 @@ This setting applies to all apps. You can keep **Alt + Tab** limited to the curr
 
 ## Auto-hidden taskbar in ChatGPT
 
-When the foreground ChatGPT window exactly covers the primary display, the script tells Explorer to keep the auto-hidden taskbar accessible. Move the pointer to the bottom edge to reveal the taskbar, then move away to hide it. This also lets [PhoneBox Android Mouse](https://github.com/BarabanovV/workstation-setup/tree/main/phonebox/windows#android-mouse-over-usb) recognize the desktop edge in its entry zone.
+When the foreground ChatGPT window covers its monitor edge to edge, the script leaves two pixels free at the bottom and clears Explorer’s fullscreen flag. Move the pointer to the bottom edge to reveal the taskbar, then move away to hide it. This also lets [PhoneBox Android Mouse](https://github.com/BarabanovV/workstation-setup/tree/main/phonebox/windows#android-mouse-over-usb) recognize the desktop edge in its entry zone.
 
 ## Start at sign-in
 

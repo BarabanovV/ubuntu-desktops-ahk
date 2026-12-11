@@ -1,5 +1,6 @@
 #Requires AutoHotkey v2.0
 #SingleInstance Force
+#Include Atlas-Workspace-Wallpaper.ahk
 
 A_IconTip := "Рабочие столы под курсором`nCtrl + Alt + ← / → — по кругу`nWin — общий обзор   •   Win + Ctrl + D — новый стол"
 desktopKey := "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\VirtualDesktops"
@@ -17,23 +18,42 @@ OnExit RestoreHomes
 OnMessage(0x7E, DisplayChanged)
 SetTimer WatchDisplays, 500
 WatchDisplays()
+SetTimer AtlasWallpaper, 1500
 SetTimer KeepTaskbarAccessible, 350
 
-; Let Explorer reveal the auto-hidden taskbar over a borderless ChatGPT window.
+; Keep the shell's auto-hide edge exposed on the monitor containing ChatGPT.
 KeepTaskbarAccessible() {
-    hwnd := DllCall("GetForegroundWindow", "ptr")
-    if !hwnd || DllCall("GetPropW", "ptr", hwnd, "str", "NonRudeHWND", "ptr")
+    hwnd := DllCall("GetForegroundWindow", "Ptr")
+    if !hwnd
         return
     try {
-        if WinGetProcessName(hwnd) != "ChatGPT.exe"
+        if WinGetProcessName(hwnd) != "ChatGPT.exe" || WinGetClass(hwnd) != "Chrome_WidgetWin_1"
             return
-        WinGetPos &x, &y, &w, &h, hwnd
-        if x != 0 || y != 0 || w != A_ScreenWidth || h != A_ScreenHeight
+        monitor := DllCall("MonitorFromWindow", "Ptr", hwnd, "UInt", 2, "Ptr")
+        info := Buffer(40, 0)
+        NumPut("UInt", info.Size, info)
+        if !DllCall("GetMonitorInfoW", "Ptr", monitor, "Ptr", info)
             return
-        taskbar := ComObject("{56FDF344-FD6D-11D0-958A-006097C9A090}", "{602D4995-B13A-429B-A66E-1935E44F4317}")
-        ComCall(3, taskbar) ; ITaskbarList.HrInit
-        if DllCall("SetPropW", "ptr", hwnd, "str", "NonRudeHWND", "ptr", 1)
-            ComCall(8, taskbar, "ptr", hwnd, "int", 0) ; MarkFullscreenWindow(FALSE)
+        rect := Buffer(16)
+        if !DllCall("GetWindowRect", "Ptr", hwnd, "Ptr", rect)
+            return
+        loop 4 {
+            offset := (A_Index - 1) * 4
+            if NumGet(rect, offset, "Int") != NumGet(info, 4 + offset, "Int")
+                return
+        }
+        ; Explorer can still suppress the taskbar on a marked edge-to-edge window.
+        DllCall("SetPropW", "Ptr", hwnd, "Str", "NonRudeHWND", "Ptr", 1)
+        width := NumGet(rect, 8, "Int") - NumGet(rect, 0, "Int")
+        height := NumGet(rect, 12, "Int") - NumGet(rect, 4, "Int")
+        DllCall("SetWindowPos", "Ptr", hwnd, "Ptr", 0, "Int", 0, "Int", 0,
+            "Int", width, "Int", height - 2, "UInt", 0x16) ; NOMOVE | NOZORDER | NOACTIVATE
+        static taskbar := 0
+        if !taskbar {
+            taskbar := ComObject("{56FDF344-FD6D-11D0-958A-006097C9A090}", "{602D4995-B13A-429B-A66E-1935E44F4317}")
+            ComCall(3, taskbar)
+        }
+        ComCall(8, taskbar, "Ptr", hwnd, "Int", 0)
     }
 }
 
@@ -381,7 +401,10 @@ JumpToDesktop(hex) {
         NumPut("UChar", Integer("0x" SubStr(hex, 2 * A_Index - 1, 2)), guid, A_Index - 1)
     ComCall(14, manager, "ptr", guid, "ptr*", &ptr := 0)
     desktop := ComValue(13, ptr, 1)
+    canvases := AtlasWallpaper(manager, desktop)
     ComCall(9, manager, "ptr", ComObjValue(desktop))
+    if canvases is Map
+        SetTimer RestoreAtlasMonitors.Bind(canvases, hex), -250
 }
 
 ; Keep Win shortcuts available and suppress Start on a solo tap.
