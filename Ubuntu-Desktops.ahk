@@ -5,7 +5,6 @@
 A_IconTip := "Рабочие столы под курсором`nCtrl + Alt + ← / → — по кругу`nWin — общий обзор   •   Win + Ctrl + D — новый стол"
 desktopKey := "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\VirtualDesktops"
 gesture := 0
-strip := 0
 pending := 0
 switching := false
 screen := ""
@@ -65,11 +64,12 @@ KeepTaskbarAccessible() {
     if gesture || !GetKeyState("Ctrl") || !GetKeyState("LAlt") || GetKeyState("Shift")
         return
     screen := PointerDisplay()
-    gesture := InputHook("V I1")
-    gesture.KeyOpt("{All}", "E")
-    gesture.KeyOpt("{Left}{Right}{LAlt}{LControl}{RControl}", "-E")
-    gesture.OnEnd := EndGesture
-    gesture.Start()
+    keys := InputHook("V I1")
+    keys.KeyOpt("{All}", "E")
+    keys.KeyOpt("{Left}{Right}{LAlt}{LControl}{RControl}", "-E")
+    keys.OnEnd := EndGesture
+    gesture := {keys: keys, strip: 0}
+    keys.Start()
     SetTimer ShowStrip, -200
 }
 
@@ -78,20 +78,23 @@ KeepTaskbarAccessible() {
 ~*LAlt Up::EndGesture()
 
 EndGesture(source := 0) {
-    global gesture, strip
-    if !gesture || (source && source != gesture)
+    global gesture
+    Critical
+    current := gesture
+    if !current || (source && source != current.keys)
         return
     SetTimer ShowStrip, 0
-    keys := gesture
     gesture := 0
-    keys.Stop()
-    if strip {
-        strip.Destroy()
-        strip := 0
-    }
+    current.keys.Stop()
+    if current.strip
+        current.strip.Destroy()
 }
 
-#HotIf gesture && gesture.InProgress
+GestureActive(current) {
+    return current && current = gesture && current.keys.InProgress && !GetKeyState("Shift")
+}
+
+#HotIf GestureActive(gesture)
 *Left::QueueSwitch(-1)
 *Right::QueueSwitch(1)
 #HotIf
@@ -109,21 +112,35 @@ Desktops() {
 }
 
 ShowStrip() {
-    global strip
     Critical
-    desks := Desktops()
-    if !gesture || !gesture.InProgress || !desks
+    current := gesture
+    if !GestureActive(current)
         return
-    if strip
-        strip.Destroy()
-    DllCall("SetThreadDpiAwarenessContext", "ptr", -4)
+    desks := Desktops()
+    if !desks
+        return
     areas := Displays()
     if !areas.Has(screen)
         return
     area := areas[screen]
     desks.index := LocalIndex(desks, screen)
-    ; A non-activating tool window stays out of Alt+Tab.
-    strip := Gui("+AlwaysOnTop -Caption +ToolWindow +E0x08000020 -DPIScale", "Ubuntu Desktop Indicator")
+    ; A display change can end the gesture even inside a critical thread.
+    ; Keep the new window private until every control is ready.
+    panel := Gui("+AlwaysOnTop -Caption +ToolWindow +E0x08000020 -DPIScale", "Ubuntu Desktop Indicator")
+    try {
+        if !DrawStrip(panel, desks, area, current) || !GestureActive(current)
+            return
+        previous := current.strip
+        current.strip := panel
+        if previous
+            previous.Destroy()
+    } finally {
+        if current.strip != panel
+            panel.Destroy()
+    }
+}
+
+DrawStrip(strip, desks, area, current) {
     strip.BackColor := "202126"
     scale := MonitorGetPrimary() = area.n ? A_ScreenDPI / 96 : 1
     gap := Round(10 * scale)
@@ -147,8 +164,11 @@ ShowStrip() {
     h := height + Round(2.5 * gap)
     left := area.x + (area.w - w) // 2
     top := area.y + Round(area.h * 0.82 - h / 2)
+    if !GestureActive(current)
+        return false
     strip.Show("NA x" left " y" top " w" w " h" h)
     WinSetRegion("0-0 W" w " H" h " R" gap "-" gap, strip.Hwnd)
+    return true
 }
 
 QueueSwitch(step) {
